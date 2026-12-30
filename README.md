@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# เท่าไหร่ Thao-lai
 
-## Getting Started
+คือเว็บสรุปยอดที่ใช้ภายในบ้านของผม โดยที่เอาไว้บอกว่าในแต่ละเดือนเรามีค่าใช้จ่ายอะไรกันบ้าง เพื่อให้เคลียกันง่ายตอนสิ้นเดือน โดยข้อมูลจะถูกเก็บไว้ใน google sheet ซึ่งเว็บนี้สามารถใช้ได้ทั้งคอมและมือถือ
 
-First, run the development server:
+## การใช้งาน
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+แอปมีหน้าภาพรวมหน้าเดียว เลือกเดือนเพื่อดูยอดรวม เคลียกันแล้ว และยังต้องโอนเท่าไหร่ ค้นหาและกรองรายการ ส่งออก CSV หรือคัดลอกสรุปไปส่งต่อได้
+
+
+## บันทึกว่าจ่ายแล้ว
+
+สำหรับชีตภาษาไทยที่ใช้อยู่:
+
+1. กด **แก้ไขใน Google Sheet**
+2. ที่แถวรายการนั้น ใส่วันที่ได้รับเงินจริงใน **คอลัมน์ E** เช่น `20/1/2570`
+3. ถ้าเป็นรายการผ่อน ให้อัปเดต **C = จำนวนงวดที่จ่ายสะสม** และ **F = ยอดคงเหลือจริง** ด้วย
+4. กลับมาแอป รออัปเดตประมาณ 1 นาที
+
+แอปอ่านข้อมูลจากชีตอย่างเดียว การเพิ่ม แก้ไข หรือลบข้อมูลจริงทำที่ชีต
+
+## การคิดยอดแต่ละเดือน
+
+- รอบปัจจุบันเลื่อนไปเดือนถัดไปเมื่อทุกรายการจ่ายครบ ไม่ได้เลื่อนเพียงเพราะขึ้นเดือนใหม่
+- รายการประจำเกิดซ้ำทุกเดือน รายการผ่อนหยุดเมื่อครบงวด ส่วนรายการเฉพาะเดือนคิดครั้งเดียว
+- จำนวนงวดที่จ่ายแล้วอิงจากข้อมูลที่บันทึก
+- เลือกเดือนในหน้าภาพรวมเพื่อดูย้อนหลังหรือล่วงหน้า ยอดอนาคตเป็นประมาณการจากยอดล่าสุดและงวดที่เหลือ การดูเดือนอนาคตไม่ถือว่าจ่ายแล้ว
+- ยอดค้างบนหน้าเว็บเป็นของเดือนที่เลือก ไม่รวมยอดค้างจากเดือนอื่น
+
+## เชื่อม Google Sheet
+
+1. ใน Google Cloud เปิด **Google Sheets API** สร้างบัญชีสำหรับแอป (service account) แล้วสร้าง JSON key
+2. แชร์ชีตให้อีเมล `client_email` ในไฟล์ JSON โดยให้สิทธิ์ **Viewer**
+3. ใส่ค่าต่อไปนี้ใน `.env` หรือ `.env.local` แล้วเริ่มเซิร์ฟเวอร์ใหม่
+
+```dotenv
+GOOGLE_SHEET_ID=รหัสไฟล์จากลิงก์ชีต
+GOOGLE_SHEET_GID=รหัสแท็บจาก_gid
+GOOGLE_SERVICE_ACCOUNT_EMAIL=ค่า_client_email_จาก_JSON
+GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+GOOGLE_BILLING_START_MONTH=2027-01
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+ตั้ง `GOOGLE_BILLING_START_MONTH` เป็นรอบเริ่มต้นครั้งเดียว ไม่ต้องเปลี่ยนทุกเดือน ตัวแปรเก่า `GOOGLE_BILLING_MONTH` ยังใช้แทนได้ ถ้าไม่ตั้งทั้งสองค่า แอปจะเริ่มจากเดือนถัดจากวันที่รับเงินที่เก่าที่สุดในตาราง
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## คอลัมน์ในชีตภาษาไทย
 
-## Learn More
+แอปตรวจรูปแบบจากหัวคอลัมน์ B–D: `ยอดผ่อนรายเดือน`, `ผ่อนแล้ว`, `จำนวนทั้งหมด`
 
-To learn more about Next.js, take a look at the following resources:
+| คอลัมน์ | ใส่อะไร |
+| --- | --- |
+| A | ชื่อรายการ |
+| B | ยอดรายเดือน |
+| C | จำนวนงวดที่จ่ายสะสม รวมงวดที่ใส่วันที่รับเงินแล้ว |
+| D | จำนวนงวดทั้งหมด เว้นว่างได้ถ้ายังไม่ระบุ |
+| E | วันที่ได้รับเงินจริง รองรับปี พ.ศ. |
+| F | ยอดผ่อนคงเหลือจริง แอปใช้ยอดนี้ตามชีต |
+| G | หมายเหตุ |
+| H | เดือนเริ่มคิด เช่น `2027-02` ตั้งเป็น Plain text |
+| I | ประเภท: `recurring` (ประจำ), `installment` (ผ่อน), `oneoff` (เฉพาะเดือน) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## ตรวจงานและเปิดใช้จริง
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```sh
+npm test
+npm run lint
+npm run build
+node tests/http-smoke.mjs
+```
 
-## Deploy on Vercel
+หลัง build แล้ว ใช้ `npm start` เพื่อเปิดเว็บแบบใช้งานจริง
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+โปรเจกต์ใช้ Next.js, React และ TypeScript ก่อนแก้โค้ด Next.js ให้อ่าน `AGENTS.md` และคู่มือใน `node_modules/next/dist/docs/`
