@@ -1,8 +1,13 @@
 "use client";
-import { currentMonth, makeDemo, validateLedger, type Ledger } from "./ledger";
+import { validateLedger, type Ledger } from "./ledger";
 const KEY = "thao-rai-ledger-v1";
 const EVENT = "thao-rai-change";
-const serverSnapshot = makeDemo("2026-12");
+const serverSnapshot: Ledger = {
+  version: 1,
+  items: [],
+  payments: {},
+  isDemo: false,
+};
 let cached: Ledger | undefined;
 let readError = "";
 export function subscribe(callback: () => void) {
@@ -23,9 +28,8 @@ export function getSnapshot() {
   if (cached) return cached;
   try {
     const saved = localStorage.getItem(KEY);
-    cached = saved
-      ? validateLedger(JSON.parse(saved))
-      : makeDemo(currentMonth());
+    const ledger = saved ? validateLedger(JSON.parse(saved)) : serverSnapshot;
+    cached = ledger.isDemo ? serverSnapshot : ledger;
     readError = "";
   } catch {
     readError =

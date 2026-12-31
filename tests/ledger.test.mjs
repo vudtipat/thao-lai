@@ -1,10 +1,10 @@
+import { makeDemo } from "./fixtures/demo-ledger.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   COLUMNS,
   installmentPaid,
   isDue,
-  makeDemo,
   monthDiff,
   paymentKey,
   parseSheetRows,
