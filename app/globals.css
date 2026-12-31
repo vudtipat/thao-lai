@@ -165,9 +165,6 @@ strong {
   align-items: center;
   gap: 6px;
 }
-.data-tag.demo {
-  color: #9b9177;
-}
 .status-dot {
   width: 5px;
   height: 5px;
@@ -1757,6 +1754,29 @@ h1 {
 }
 .spin {
   animation: spin 1s linear infinite;
+}
+.data-state {
+  padding: clamp(36px, 8vw, 80px) 20px;
+  text-align: center;
+}
+.data-state [role] > svg {
+  margin: 0 auto 20px;
+  color: var(--green);
+}
+.data-state h2 {
+  font-size: 1.25rem;
+  margin-bottom: 8px;
+}
+.data-state p {
+  color: #73806f;
+  overflow-wrap: anywhere;
+}
+.data-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
 }
 @keyframes spin {
   to {

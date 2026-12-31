@@ -54,12 +54,13 @@ try {
   const home = await fetch(base);
   const html = await home.text();
   assert.equal(home.status, 200);
+  assert.ok(!html.includes("18,450.00"), "homepage must not flash demo totals");
+  assert.ok(!html.includes("14,850.00"), "homepage must not flash demo balances");
+  assert.ok(!html.includes("ข้อมูลตัวอย่าง"), "homepage must not show demo data");
   for (const text of [
     "เท่าไหร่",
     "ภาพรวมรายเดือน",
-    "ข้อมูลตัวอย่าง",
-    "18,450.00",
-    "14,850.00",
+    "กำลังโหลดข้อมูล",
   ])
     assert.ok(html.includes(text), `homepage contains ${text}`);
 
@@ -83,7 +84,7 @@ try {
     assert.equal((await fetch(base + "/api/auth", { method })).status, 404);
   }
   console.log(
-    "HTTP smoke checks passed: Thai page, correct totals, Sheets access without login, safe provider errors, no session cookies, and removed auth endpoints.",
+    "HTTP smoke checks passed: loading page without demo data, Sheets access without login, safe provider errors, no session cookies, and removed auth endpoints.",
   );
 } finally {
   const exited = once(child, "exit");

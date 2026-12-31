@@ -15,7 +15,6 @@ import {
   installmentPaid,
   installmentNumber,
   isDue,
-  makeDemo,
   money,
   monthDiff,
   monthLabel,
@@ -137,6 +136,7 @@ export default function Dashboard() {
   const sync = useCallback(async () => {
     if (syncInFlight.current) return;
     syncInFlight.current = true;
+    setSheet((prev) => prev.ledger ? prev : { status: "checking" });
     try {
       const response = await fetch("/api/sheets", {
         cache: "no-store",
@@ -227,7 +227,7 @@ export default function Dashboard() {
       return `[ยอดประมาณการ] ${monthLabel(month)}\n\n${totals.items.map((item) => `${item.name} ${money(item.amount)} บาท`).join("\n")}\n\nรวมประมาณ ${money(totals.total)} บาท\nอิงยอดล่าสุดและงวดที่เหลือ ไม่ถือว่าจ่ายแล้ว ยอดจริงอาจเปลี่ยนเมื่ออัปเดตชีต`;
     if (snapshotSource)
       return `สรุปยอดตามชีต เดือน${monthLabel(month)}\n\n${totals.items.map((item) => `${ledger.payments[paymentKey(item.id, month)] ? "✓ รับแล้ว" : "○ ยังไม่มีบันทึกรับ"} ${item.name} ${money(item.amount)} บาท${item.type === "installment" ? ` · ผ่อนแล้ว ${item.paidMonths}/${item.totalMonths} งวด` : ""}`).join("\n")}\n\nยอดรายเดือน ${money(totals.total)} บาท\nรับแล้ว ${money(totals.received)} บาท\nยอดที่ยังไม่มีบันทึกรับ ${money(totals.remaining)} บาท\nจากเท่าไหร่ ♡`;
-    return `${ledger.isDemo ? "[ข้อมูลตัวอย่าง]\n" : ""}สรุปยอดเดือน${monthLabel(month)}\n\n${totals.items.map((item) => `${ledger.payments[paymentKey(item.id, month)] ? "✓" : "○"} ${item.name} ${money(item.amount)} บาท`).join("\n")}\n\nยอดรวม ${money(totals.total)} บาท\nรับแล้ว ${money(totals.received)} บาท\nคงเหลือต้องโอน ${money(totals.remaining)} บาท\n\nจากเท่าไหร่ ♡`;
+    return `สรุปยอดเดือน${monthLabel(month)}\n\n${totals.items.map((item) => `${ledger.payments[paymentKey(item.id, month)] ? "✓" : "○"} ${item.name} ${money(item.amount)} บาท`).join("\n")}\n\nยอดรวม ${money(totals.total)} บาท\nรับแล้ว ${money(totals.received)} บาท\nคงเหลือต้องโอน ${money(totals.remaining)} บาท\n\nจากเท่าไหร่ ♡`;
   }
   async function share() {
     try {
@@ -238,26 +238,68 @@ export default function Dashboard() {
     }
   }
   function template() {
-    const demo = makeDemo(todayMonth);
-    const rows = demo.items.map((item) =>
-      COLUMNS.map((key) =>
-        key === "paidFor"
-          ? Object.keys(demo.payments)
-            .filter((k) => k.startsWith(`${item.id}:`))
-            .map((k) => k.split(":")[1])
-            .join(";")
-          : item[key as keyof Item],
-      ),
-    );
     download(
-      "\uFEFF" +
-      [COLUMNS, ...rows]
-        .map((row) => row.map(csvCell).join(","))
-        .join("\r\n"),
+      "\uFEFF" + COLUMNS.map(csvCell).join(",") + "\r\n",
       "thao-rai-sheet-template.csv",
       "text/csv;charset=utf-8",
     );
-    notify("ดาวน์โหลดตัวอย่างแล้ว สามารถนำเข้าในแท็บใหม่ของ Google Sheet ได้");
+    notify("ดาวน์โหลดหัวตารางแล้ว");
+  }
+
+  if (!sheet.ledger) {
+    const loading = sheet.status === "checking";
+    return (
+      <div className="app-shell">
+        <div className="workspace">
+          <header className="topbar">
+            <Link href="/" className="brand" aria-label="เท่าไหร่ หน้าหลัก">
+              <span className="brand-mark">฿<span>?</span></span>
+              <span>เท่าไหร่<span className="brand-tagline">เรื่องเงินของพี่กับเรา</span></span>
+            </Link>
+          </header>
+          <main className="main-content">
+            <section className="page-heading">
+              <div>
+                <h1>ภาพรวมรายเดือน<span className="heading-dot">.</span></h1>
+                <p>เดือนนี้พี่ต้องโอนเท่าไหร่ ดูได้ในที่เดียว</p>
+              </div>
+            </section>
+            <section className="panel data-state" aria-busy={loading}>
+              <div role={loading ? "status" : "alert"}>
+                <Icon
+                  name={loading ? "refresh" : "info"}
+                  size={32}
+                  className={loading ? "spin" : undefined}
+                />
+                <h2>
+                  {loading
+                    ? "กำลังโหลดข้อมูล"
+                    : sheet.status === "unconfigured"
+                      ? "ยังไม่ได้เชื่อม Google Sheet"
+                      : "โหลดข้อมูลไม่สำเร็จ"}
+                </h2>
+                <p>{loading ? "รอสักครู่ กำลังอ่านข้อมูลจากชีต" : sheet.error}</p>
+              </div>
+              {!loading && (
+                <div className="data-state-actions">
+                  <button className="button button-primary" onClick={() => void sync()}>
+                    <Icon name="refresh" size={18} />ลองอีกครั้ง
+                  </button>
+                  <button className="button button-outline" onClick={() => setModal("connect")}>
+                    รายละเอียดการเชื่อมต่อ
+                  </button>
+                </div>
+              )}
+            </section>
+          </main>
+        </div>
+        {modal === "connect" && (
+          <Modal title="เชื่อมต่อ Google Sheets" onClose={() => setModal(null)}>
+            <Connection sheet={sheet} onSync={sync} onTemplate={template} />
+          </Modal>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -269,13 +311,9 @@ export default function Dashboard() {
             <span>เท่าไหร่<span className="brand-tagline">เรื่องเงินของพี่กับเรา</span></span>
           </Link>
           <div className="topbar-right">
-            <span className={`data-tag ${ledger.isDemo ? "demo" : ""}`}>
+            <span className="data-tag">
               <span className="status-dot" />
-              {remote
-                ? "ข้อมูลจาก Google Sheets"
-                : ledger.isDemo
-                  ? "กำลังแสดงข้อมูลตัวอย่าง"
-                  : "ข้อมูลบนอุปกรณ์นี้"}
+              ข้อมูลจาก Google Sheets
             </span>
           </div>
         </header>
@@ -913,9 +951,7 @@ export default function Dashboard() {
               />
               {sheet.status === "connected"
                 ? `Google Sheets · ซิงก์ทุก 1 นาที${sheet.syncedAt ? ` · ล่าสุด ${new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit" }).format(new Date(sheet.syncedAt))}` : ""}`
-                : ledger.isDemo
-                  ? "ข้อมูลตัวอย่าง · ยังไม่ได้เชื่อม Google Sheet"
-                  : "บันทึกบนเบราว์เซอร์นี้"}
+                : "กำลังแสดงข้อมูลที่ซิงก์ล่าสุด"}
               <button
                 className="footer-connect"
                 onClick={() => setModal("connect")}
@@ -1339,7 +1375,7 @@ function Connection({
             <li>
               <strong>ตรวจสอบรูปแบบคอลัมน์</strong>
               <p>
-                ใช้ id, name, type, amount, startMonth และข้อมูลผ่อนตามตัวอย่าง
+                ใช้ id, name, type, amount, startMonth และข้อมูลผ่อนตาม README
                 เพิ่มในแท็บใหม่ได้โดยเก็บข้อมูลเดิมไว้
               </p>
             </li>
@@ -1347,7 +1383,7 @@ function Connection({
           <div className="settings-button-row">
             <button className="button button-outline" onClick={onTemplate}>
               <Icon name="download" size={16} />
-              ดาวน์โหลดรูปแบบตัวอย่าง
+              ดาวน์โหลดหัวตาราง
             </button>
             <button
               className="button button-primary"
